@@ -123,12 +123,20 @@ function haeOsallistujataulukko($tiettytilaisuus = '0', $admintaulukko = false)
         $stmt2->execute([$til['Til_ID'], $edellinentil['Til_ID']]);
         $th = $stmt2->fetchAll();
 
+		$normaalitVarsinaiset = 0;
+        foreach ($rows as $r) {
+            if ($r['Varahevonen'] == "0") {
+                $normaalitVarsinaiset++;
+            }
+        }
+        $tuomareitaYhteensa = count($th);
+
         echo "<table rel=\"" . $til['Til_ID'] . "\" ";
         echo (!$admintaulukko ? "class=\"mt-4\"" : " style=\"margin-top:0;\"");
         echo ">";
         if (!empty($til)) {
             echo "<t" . (!$admintaulukko ? "r><th" : "r class=\"ots-dark\"><td") . " colspan=\"" . (!$admintaulukko ? "3" : "4\" style=\"font-size: small; padding-top: 0.2em; padding-bottom: 0.2em;\"") . "\">" . (!empty($til['Otsikko']) ? $til['Otsikko'] : $kuukausi[date('m', strtotime($til['Pvm']))] . "n tilaisuus") . ", " . date('d.m.Y', strtotime($til['Pvm']));
-            echo " (" . $osallistujia - count($th) . " + " . count($th) . " / " . $til['Maxos'] . " os.)";
+            echo " (" . $normaalitVarsinaiset . " + " . $tuomareitaYhteensa . " / " . $til['Maxos'] . " os.)";
             echo "</th></tr>";
         }
 
