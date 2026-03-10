@@ -18,8 +18,18 @@ function haeTulokset($vuosi)
                     CASE 
                         WHEN O.Os_ID IS NOT NULL
                         AND O.Varahevonen = '0'
-                        AND O.VRL NOT IN (SELECT VRL FROM AlueidenTuomarit)
                         AND O.VRL NOT IN (
+                            SELECT alt.VRL
+                            FROM AlueidenTuomarit alt
+                            LEFT JOIN TuomareidenTauot tt ON tt.VRL = alt.VRL
+                            WHERE (
+                                tt.Alku IS NULL
+                                OR tt.Alku >= CURRENT_DATE
+                                OR (tt.Alku <= CURRENT_DATE AND tt.Loppu <= CURRENT_DATE)
+                            )
+
+                            UNION
+
                             SELECT kei.VRL 
                             FROM Keikkatuomari kei 
                             WHERE kei.Til_ID = T.Til_ID
@@ -32,8 +42,18 @@ function haeTulokset($vuosi)
                     CASE 
                         WHEN O.Os_ID IS NOT NULL
                         AND O.Varahevonen = '1'
-                        AND O.VRL NOT IN (SELECT VRL FROM AlueidenTuomarit)
                         AND O.VRL NOT IN (
+                            SELECT alt.VRL
+                            FROM AlueidenTuomarit alt
+                            LEFT JOIN TuomareidenTauot tt ON tt.VRL = alt.VRL
+                            WHERE (
+                                tt.Alku IS NULL
+                                OR tt.Alku >= CURRENT_DATE
+                                OR (tt.Alku <= CURRENT_DATE AND tt.Loppu <= CURRENT_DATE)
+                            )
+
+                            UNION
+
                             SELECT kei.VRL 
                             FROM Keikkatuomari kei 
                             WHERE kei.Til_ID = T.Til_ID
@@ -46,7 +66,16 @@ function haeTulokset($vuosi)
                     CASE 
                         WHEN O.Os_ID IS NOT NULL
                         AND (
-                            O.VRL IN (SELECT VRL FROM AlueidenTuomarit)
+                            O.VRL IN (
+                                SELECT alt.VRL
+                                FROM AlueidenTuomarit alt
+                                LEFT JOIN TuomareidenTauot tt ON tt.VRL = alt.VRL
+                                WHERE (
+                                    tt.Alku IS NULL
+                                    OR tt.Alku >= CURRENT_DATE
+                                    OR (tt.Alku <= CURRENT_DATE AND tt.Loppu <= CURRENT_DATE)
+                                )
+                            )
                             OR O.VRL IN (
                                 SELECT kei.VRL 
                                 FROM Keikkatuomari kei 
