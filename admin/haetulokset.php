@@ -13,39 +13,59 @@ function haeTulokset($vuosi)
         $stmt = $conn->prepare("
             SELECT 
                 T.*,
-                COUNT(O.Os_ID) AS Oslkm,
-                SUM(O.Varahevonen='1') AS Varahevosia,
-                SUM(O.Varahevonen='0') AS Osallistujia
+
+                SUM(
+                    CASE 
+                        WHEN O.Os_ID IS NOT NULL
+                        AND O.Varahevonen = '0'
+                        AND O.VRL NOT IN (SELECT VRL FROM AlueidenTuomarit)
+                        AND O.VRL NOT IN (
+                            SELECT kei.VRL 
+                            FROM Keikkatuomari kei 
+                            WHERE kei.Til_ID = T.Til_ID
+                        )
+                        THEN 1 ELSE 0
+                    END
+                ) AS Osallistujia,
+
+                SUM(
+                    CASE 
+                        WHEN O.Os_ID IS NOT NULL
+                        AND O.Varahevonen = '1'
+                        AND O.VRL NOT IN (SELECT VRL FROM AlueidenTuomarit)
+                        AND O.VRL NOT IN (
+                            SELECT kei.VRL 
+                            FROM Keikkatuomari kei 
+                            WHERE kei.Til_ID = T.Til_ID
+                        )
+                        THEN 1 ELSE 0
+                    END
+                ) AS Varahevosia,
+
+                SUM(
+                    CASE 
+                        WHEN O.Os_ID IS NOT NULL
+                        AND (
+                            O.VRL IN (SELECT VRL FROM AlueidenTuomarit)
+                            OR O.VRL IN (
+                                SELECT kei.VRL 
+                                FROM Keikkatuomari kei 
+                                WHERE kei.Til_ID = T.Til_ID
+                            )
+                        )
+                        THEN 1 ELSE 0
+                    END
+                ) AS Tuomarihevosia
+
             FROM Tilaisuus T
-            LEFT JOIN Osallistuminen O 
-                ON O.Til_ID = T.Til_ID
-
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM AlueidenTuomarit alt
-                    LEFT JOIN TuomareidenTauot tt ON tt.VRL = alt.VRL
-                    WHERE alt.VRL = O.VRL
-                    AND (
-                            tt.Alku IS NULL
-                        OR tt.Alku >= CURDATE()
-                        OR (tt.Alku <= CURDATE() AND tt.Loppu <= CURDATE())
-                    )
-                )
-
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM Keikkatuomari kei
-                    WHERE kei.Til_ID = T.Til_ID
-                    AND kei.VRL = O.VRL
-                )
-
+            LEFT JOIN Osallistuminen O ON O.Til_ID = T.Til_ID
             WHERE YEAR(T.Pvm) = (?)
             AND T.IlmoAlku <= CURDATE()
             GROUP BY T.Til_ID
             ORDER BY T.Pvm DESC;
         ");
         $stmt->execute([$vuosi]);
-        $tils = $stmt->fetchAll();
+        $tils = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         date_default_timezone_set('Europe/Helsinki');
 
@@ -71,21 +91,36 @@ function haeTulokset($vuosi)
                     echo "<i>Odottaa tuloksia</i>\n</td>\n";
                 }
                 echo "<td class=\"text-right\">\nOsallistujia ";
+
                 $varsinaiset = (int)$til['Osallistujia'];
                 $varat = (int)$til['Varahevosia'];
+                $tuomarihevoset = (int)$til['Tuomarihevosia'];
                 $max = (int)$til['Maxos'];
-                $yht = $varsinaiset + $varat;
 
-                if ($max > 0 && $yht > $max) {
-                    echo $max . " <small class=\"text-black-50\">& jonossa " . ($yht - $max) . "</small>";
+                $tavallisetYht = $varsinaiset + $varat;
+
+                if ($max > 0 && $tavallisetYht > $max) {
+                    $jonossa = $tavallisetYht - $max;
+
+                    echo $max . " <small class=\"text-black-50\">& jonossa " . $jonossa;
+
+                    if ($tuomarihevoset > 0) {
+                        echo "+" . $tuomarihevoset;
+                    }
+
+                    echo "</small>";
                 } else {
                     echo $varsinaiset;
 
                     if ($max > 0 && $varsinaiset < $max && $varat > 0) {
                         $mahtuuVaroista = min($varat, $max - $varsinaiset);
                         if ($mahtuuVaroista > 0) {
-                            echo "<sub>+" . $mahtuuVaroista . "</sub>";
+                            echo "+" . $mahtuuVaroista;
                         }
+                    }
+
+                    if ($tuomarihevoset > 0) {
+                        echo " <sub>+ " . $tuomarihevoset . "</sub>";
                     }
                 }
 
